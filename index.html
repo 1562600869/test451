@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RSS 阅读器</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>RSS 阅读器</h1>
+            <nav>
+                <a href="index.html" class="nav-link active">文章列表</a>
+                <a href="stats.html" class="nav-link">统计</a>
+                <button id="refreshBtn" class="btn btn-secondary">立即刷新</button>
+            </nav>
+        </header>
+
+        <div class="main-layout">
+            <aside class="sidebar">
+                <div class="add-feed">
+                    <h3>添加订阅</h3>
+                    <form id="addFeedForm">
+                        <input type="url" id="feedUrl" placeholder="输入 RSS 链接..." required>
+                        <button type="submit" class="btn btn-primary">添加</button>
+                    </form>
+                </div>
+
+                <div class="filters">
+                    <h3>筛选</h3>
+                    <div class="filter-group">
+                        <button class="filter-btn active" data-filter="all">全部</button>
+                        <button class="filter-btn" data-filter="unread">未读</button>
+                        <button class="filter-btn" data-filter="read">已读</button>
+                        <button class="filter-btn" data-filter="favorite">收藏</button>
+                    </div>
+                </div>
+
+                <div class="feeds-list">
+                    <div class="feeds-header">
+                        <h3>订阅源</h3>
+                        <button id="markAllReadBtn" class="btn btn-sm" title="全部标记已读">全部已读</button>
+                    </div>
+                    <ul id="feedsList">
+                        <li class="feed-item active" data-feed-id="all">
+                            <span class="feed-title">所有文章</span>
+                            <span class="feed-count" id="totalCount">0</span>
+                        </li>
+                    </ul>
+                </div>
+            </aside>
+
+            <main class="content">
+                <div class="search-bar">
+                    <input type="text" id="searchInput" placeholder="搜索文章标题或内容...">
+                </div>
+
+                <div class="articles-header">
+                    <h2 id="currentViewTitle">所有文章</h2>
+                    <span id="articlesCount" class="count-badge">0 篇</span>
+                </div>
+
+                <div id="articlesList" class="articles-list">
+                    <div class="empty-state">
+                        <p>还没有文章，先添加一个 RSS 订阅源吧！</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

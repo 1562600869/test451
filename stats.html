@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>统计 - RSS 阅读器</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>RSS 阅读器</h1>
+            <nav>
+                <a href="index.html" class="nav-link">文章列表</a>
+                <a href="stats.html" class="nav-link active">统计</a>
+                <button id="refreshBtn" class="btn btn-secondary">刷新数据</button>
+            </nav>
+        </header>
+
+        <main class="stats-content">
+            <div class="stats-header">
+                <h2>订阅源文章统计</h2>
+                <p class="stats-subtitle">各来源文章数量对比</p>
+            </div>
+
+            <div class="stats-summary" id="statsSummary">
+            </div>
+
+            <div class="chart-container">
+                <canvas id="statsChart"></canvas>
+            </div>
+
+            <div class="stats-details">
+                <h3>详细数据</h3>
+                <table id="statsTable" class="stats-table">
+                    <thead>
+                        <tr>
+                            <th>订阅源</th>
+                            <th>文章数量</th>
+                            <th>占比</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080/api';
+
+        async function fetchStats() {
+            const response = await fetch(`${API_BASE}/stats`);
+            return response.json();
+        }
+
+        function formatDate(timestamp) {
+            if (!timestamp) return '从未';
+            const date = new Date(timestamp * 1000);
+            return date.toLocaleString('zh-CN');
+        }
+
+        function drawChart(stats) {
+            const canvas = document.getElementById('statsChart');
+            const ctx = canvas.getContext('2d');
+
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+
+            const width = rect.width;
+            const height = rect.height;
+            const padding = { top: 40, right: 40, bottom: 120, left: 60 };
+            const chartWidth = width - padding.left - padding.right;
+            const chartHeight = height - padding.top - padding.bottom;
+
+            ctx.clearRect(0, 0, width, height);
+
+            if (stats.length === 0) {
+                ctx.fillStyle = '#999';
+                ctx.font = '16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('暂无数据，请先添加订阅源', width / 2, height / 2);
+                return;
+            }
+
+            const maxCount = Math.max(...stats.map(s => s.count));
+            const barWidth = Math.min(60, chartWidth / stats.length - 20);
+            const barGap = (chartWidth - barWidth * stats.length) / (stats.length + 1);
+
+            const colors = [
+                '#4F46E5', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
+                '#EC4899', '#06B6D4', '#84CC16', '#F97316', '#6366F1'
+            ];
+
+            ctx.strokeStyle = '#e5e7eb';
+            ctx.lineWidth = 1;
+            const gridLines = 5;
+            for (let i = 0; i <= gridLines; i++) {
+                const y = padding.top + (chartHeight / gridLines) * i;
+                ctx.beginPath();
+                ctx.moveTo(padding.left, y);
+                ctx.lineTo(width - padding.right, y);
+                ctx.stroke();
+
+                const value = Math.round(maxCount - (maxCount / gridLines) * i);
+                ctx.fillStyle = '#6b7280';
+                ctx.font = '12px sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(value.toString(), padding.left - 10, y + 4);
+            }
+
+            stats.forEach((stat, index) => {
+                const x = padding.left + barGap + index * (barWidth + barGap);
+                const barHeight = maxCount > 0 ? (stat.count / maxCount) * chartHeight : 0;
+                const y = padding.top + chartHeight - barHeight;
+
+                const gradient = ctx.createLinearGradient(0, y, 0, y + barHeight);
+                const color = colors[index % colors.length];
+                gradient.addColorStop(0, color);
+                gradient.addColorStop(1, adjustColor(color, 30));
+
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                const radius = 4;
+                ctx.roundRect(x, y, barWidth, barHeight, [radius, radius, 0, 0]);
+                ctx.fill();
+
+                ctx.fillStyle = '#1f2937';
+                ctx.font = 'bold 14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(stat.count.toString(), x + barWidth / 2, y - 10);
+
+                ctx.save();
+                ctx.translate(x + barWidth / 2, padding.top + chartHeight + 20);
+                ctx.rotate(-Math.PI / 4);
+                ctx.fillStyle = '#374151';
+                ctx.font = '12px sans-serif';
+                ctx.textAlign = 'right';
+                const title = stat.title.length > 15 ? stat.title.substring(0, 15) + '...' : stat.title;
+                ctx.fillText(title, 0, 0);
+                ctx.restore();
+            });
+
+            ctx.fillStyle = '#374151';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('文章数量', padding.left / 2, height / 2);
+        }
+
+        function adjustColor(color, amount) {
+            const hex = color.replace('#', '');
+            const r = Math.min(255, parseInt(hex.substring(0, 2), 16) + amount);
+            const g = Math.min(255, parseInt(hex.substring(2, 4), 16) + amount);
+            const b = Math.min(255, parseInt(hex.substring(4, 6), 16) + amount);
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        function updateStatsSummary(stats) {
+            const summaryEl = document.getElementById('statsSummary');
+            const totalArticles = stats.reduce((sum, s) => sum + s.count, 0);
+            const totalFeeds = stats.length;
+
+            summaryEl.innerHTML = `
+                <div class="summary-card">
+                    <div class="summary-value">${totalFeeds}</div>
+                    <div class="summary-label">订阅源</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-value">${totalArticles}</div>
+                    <div class="summary-label">文章总数</div>
+                </div>
+                <div class="summary-card">
+                    <div class="summary-value">${totalFeeds > 0 ? Math.round(totalArticles / totalFeeds) : 0}</div>
+                    <div class="summary-label">平均每源</div>
+                </div>
+            `;
+        }
+
+        function updateStatsTable(stats) {
+            const tbody = document.querySelector('#statsTable tbody');
+            const totalArticles = stats.reduce((sum, s) => sum + s.count, 0);
+
+            tbody.innerHTML = stats.map(stat => {
+                const percentage = totalArticles > 0 ? ((stat.count / totalArticles) * 100).toFixed(1) : '0.0';
+                return `
+                    <tr>
+                        <td>${escapeHtml(stat.title)}</td>
+                        <td>${stat.count}</td>
+                        <td>${percentage}%</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function loadStats() {
+            const stats = await fetchStats();
+            updateStatsSummary(stats);
+            drawChart(stats);
+            updateStatsTable(stats);
+        }
+
+        document.getElementById('refreshBtn').addEventListener('click', () => {
+            loadStats();
+        });
+
+        window.addEventListener('resize', () => {
+            loadStats();
+        });
+
+        loadStats();
+    </script>
+</body>
+</html>
